@@ -70,12 +70,14 @@ function deriveChainStatus(anomalies: AnomalyType[]): ChainStatus {
 }
 
 /**
- * Derive anomalies for an action given its chain records.
+ * Derive anomalies for an action-type context given its linked chain objects.
+ * Grouping is by (plan_id, action_type) using authoritative object linkage.
+ * No canonical action-level surrogate key exists in Phase 0.
  *
- * missing_approval  — dispatch exists but no approval record linked to this action
- * orphaned_dispatch — dispatch exists but the dispatch's own gate_request_id FK is null
- *                     (no FK linkage, even if a gate_request record happens to exist for this action_id)
- * duplicate_dispatch — more than one dispatch record linked to this action
+ * missing_approval  — dispatch object exists but no approval object is linked to this action-type context
+ * orphaned_dispatch — dispatch object exists but its own gate_request_id FK is null
+ *                     (FK-level check; independent of whether any gate_request object exists for this action-type context)
+ * duplicate_dispatch — more than one dispatch object is linked to this action-type context
  */
 function deriveAnomalies(opts: {
   hasApproval: boolean;
@@ -130,7 +132,9 @@ export async function buildOperatorState(planId: string): Promise<OperatorStateR
       .orderBy(robbieOperationalEventsTable.occurredAt),
   ]);
 
-  // 3. Build lookup maps keyed by action_id
+  // 3. Build lookup maps keyed by action_type (the action_id column carries the action-type value;
+  //    no canonical action-level surrogate key exists in Phase 0 — grouping is by (plan_id, action_type)
+  //    using authoritative object linkage across gate_request, approval, dispatch, and escalation objects).
   const gateByAction = new Map(gateRequests.map((g) => [g.actionId, g]));
   const approvalByAction = new Map(approvals.map((a) => [a.actionId, a]));
   const dispatchesByAction = new Map<string, typeof allDispatches>();
@@ -145,11 +149,12 @@ export async function buildOperatorState(planId: string): Promise<OperatorStateR
       .map((e) => [e.actionId!, e]),
   );
 
-  // 4. Collect all unique action_ids across all record types (preserving gate_request order as primary)
+  // 4. Collect all unique action-type contexts across all record types,
+  //    preserving gate_request insertion order as the primary sequence.
+  //    Any action-type contexts appearing only in approvals or dispatches are appended.
   const actionIds: string[] = [];
   const seen = new Set<string>();
 
-  // Gate requests define canonical order; supplement with any action_ids only found in other tables
   for (const g of gateRequests) {
     if (!seen.has(g.actionId)) { seen.add(g.actionId); actionIds.push(g.actionId); }
   }
@@ -160,14 +165,16 @@ export async function buildOperatorState(planId: string): Promise<OperatorStateR
     if (!seen.has(d.actionId)) { seen.add(d.actionId); actionIds.push(d.actionId); }
   }
 
-  // 5. Compose chain_trace: one entry per action_id
+  // 5. Compose chain_trace: one entry per action-type context, derived from authoritative
+  //    object linkage across gate_request, approval, dispatch, and escalation objects.
   const chainTrace: ChainAction[] = actionIds.map((actionId) => {
     const gate = gateByAction.get(actionId);
     const approval = approvalByAction.get(actionId);
     const dispatches = dispatchesByAction.get(actionId) ?? [];
     const escalation = escalationByAction.get(actionId);
 
-    // orphaned_dispatch: check FK on the dispatch record itself, not just action_id presence
+    // orphaned_dispatch: check FK on the dispatch record itself (gate_request_id FK null),
+    //    not merely whether a gate_request object exists for this action-type context
     const dispatchMissingGateRequestFk =
       dispatches.length > 0 && dispatches[0].gateRequestId == null;
 
