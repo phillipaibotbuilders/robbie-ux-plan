@@ -5,18 +5,27 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { ApiError, HealthStatus, OperatorState } from "./api.schemas";
+import type {
+  ApiError,
+  HealthStatus,
+  OperatorState,
+  PlanState,
+  SubmitPlanActionBody,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -99,6 +108,172 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * Returns the current plan state including line items and available actions from Vortex.
+ * @summary Get plan interaction state
+ */
+export const getGetPlanUrl = (planId: string) => {
+  return `/api/plans/${planId}`;
+};
+
+export const getPlan = async (
+  planId: string,
+  options?: RequestInit,
+): Promise<PlanState> => {
+  return customFetch<PlanState>(getGetPlanUrl(planId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetPlanQueryKey = (planId: string) => {
+  return [`/api/plans/${planId}`] as const;
+};
+
+export const getGetPlanQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPlan>>,
+  TError = ErrorType<ApiError>,
+>(
+  planId: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getPlan>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPlanQueryKey(planId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlan>>> = ({
+    signal,
+  }) => getPlan(planId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!planId,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getPlan>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetPlanQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPlan>>
+>;
+export type GetPlanQueryError = ErrorType<ApiError>;
+
+/**
+ * @summary Get plan interaction state
+ */
+
+export function useGetPlan<
+  TData = Awaited<ReturnType<typeof getPlan>>,
+  TError = ErrorType<ApiError>,
+>(
+  planId: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getPlan>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPlanQueryOptions(planId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Records an action intent. Returns the updated plan state from Vortex.
+ * @summary Submit an action intent to Vortex
+ */
+export const getSubmitPlanActionUrl = (planId: string) => {
+  return `/api/plans/${planId}/actions`;
+};
+
+export const submitPlanAction = async (
+  planId: string,
+  submitPlanActionBody: SubmitPlanActionBody,
+  options?: RequestInit,
+): Promise<PlanState> => {
+  return customFetch<PlanState>(getSubmitPlanActionUrl(planId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(submitPlanActionBody),
+  });
+};
+
+export const getSubmitPlanActionMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitPlanAction>>,
+    TError,
+    { planId: string; data: BodyType<SubmitPlanActionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof submitPlanAction>>,
+  TError,
+  { planId: string; data: BodyType<SubmitPlanActionBody> },
+  TContext
+> => {
+  const mutationKey = ["submitPlanAction"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof submitPlanAction>>,
+    { planId: string; data: BodyType<SubmitPlanActionBody> }
+  > = (props) => {
+    const { planId, data } = props ?? {};
+
+    return submitPlanAction(planId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SubmitPlanActionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof submitPlanAction>>
+>;
+export type SubmitPlanActionMutationBody = BodyType<SubmitPlanActionBody>;
+export type SubmitPlanActionMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Submit an action intent to Vortex
+ */
+export const useSubmitPlanAction = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitPlanAction>>,
+    TError,
+    { planId: string; data: BodyType<SubmitPlanActionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof submitPlanAction>>,
+  TError,
+  { planId: string; data: BodyType<SubmitPlanActionBody> },
+  TContext
+> => {
+  return useMutation(getSubmitPlanActionMutationOptions(options));
+};
 
 /**
  * Returns full diagnostic operator state for a given plan including chain trace, event stream, and escalations.

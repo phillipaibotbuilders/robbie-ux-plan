@@ -16,6 +16,65 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
+ * Returns the current plan state including line items and available actions from Vortex.
+ * @summary Get plan interaction state
+ */
+export const GetPlanParams = zod.object({
+  planId: zod.coerce.string(),
+});
+
+export const GetPlanResponse = zod.object({
+  plan_id: zod.string(),
+  title: zod.string(),
+  status: zod.string(),
+  lane_type: zod.string(),
+  outcome_path: zod.string(),
+  diagnostic_version: zod.string(),
+  line_items: zod.array(
+    zod.object({
+      action_type_context: zod.string(),
+      gate_type: zod.string(),
+      requested_at: zod.coerce.date(),
+      requested_by: zod.string(),
+      payload: zod.record(zod.string(), zod.unknown()),
+    }),
+  ),
+  available_actions: zod.array(zod.string()),
+});
+
+/**
+ * Records an action intent. Returns the updated plan state from Vortex.
+ * @summary Submit an action intent to Vortex
+ */
+export const SubmitPlanActionParams = zod.object({
+  planId: zod.coerce.string(),
+});
+
+export const SubmitPlanActionBody = zod.object({
+  action_type: zod.string(),
+  note: zod.string().nullish(),
+});
+
+export const SubmitPlanActionResponse = zod.object({
+  plan_id: zod.string(),
+  title: zod.string(),
+  status: zod.string(),
+  lane_type: zod.string(),
+  outcome_path: zod.string(),
+  diagnostic_version: zod.string(),
+  line_items: zod.array(
+    zod.object({
+      action_type_context: zod.string(),
+      gate_type: zod.string(),
+      requested_at: zod.coerce.date(),
+      requested_by: zod.string(),
+      payload: zod.record(zod.string(), zod.unknown()),
+    }),
+  ),
+  available_actions: zod.array(zod.string()),
+});
+
+/**
  * Returns full diagnostic operator state for a given plan including chain trace, event stream, and escalations.
  * @summary Get operator state for a Robbie plan
  */

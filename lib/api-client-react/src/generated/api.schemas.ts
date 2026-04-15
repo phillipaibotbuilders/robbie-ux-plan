@@ -5,6 +5,32 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type PlanLineItemPayload = { [key: string]: unknown };
+
+export interface PlanLineItem {
+  action_type_context: string;
+  gate_type: string;
+  requested_at: string;
+  requested_by: string;
+  payload: PlanLineItemPayload;
+}
+
+export interface PlanState {
+  plan_id: string;
+  title: string;
+  status: string;
+  lane_type: string;
+  outcome_path: string;
+  diagnostic_version: string;
+  line_items: PlanLineItem[];
+  available_actions: string[];
+}
+
+export interface SubmitPlanActionBody {
+  action_type: string;
+  note?: string | null;
+}
+
 export interface HealthStatus {
   status: string;
 }

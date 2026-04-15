@@ -12,6 +12,8 @@ tags:
     description: Health operations
   - name: robbie
     description: Robbie operator endpoints
+  - name: plans
+    description: Robbie plan interaction endpoints
 paths:
   /healthz:
     get:
@@ -26,6 +28,70 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /plans/{planId}:
+    get:
+      operationId: getPlan
+      tags: [plans]
+      summary: Get plan interaction state
+      description: Returns the current plan state including line items and available actions from Vortex.
+      parameters:
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Plan state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanState"
+        "404":
+          description: Plan not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /plans/{planId}/actions:
+    post:
+      operationId: submitPlanAction
+      tags: [plans]
+      summary: Submit an action intent to Vortex
+      description: Records an action intent. Returns the updated plan state from Vortex.
+      parameters:
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitPlanActionBody"
+      responses:
+        "200":
+          description: Updated plan state after action intent recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanState"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Plan not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 
   /robbie/operator-state/{planId}:
     get:
@@ -55,6 +121,72 @@ paths:
 
 components:
   schemas:
+    PlanLineItem:
+      type: object
+      properties:
+        action_type_context:
+          type: string
+        gate_type:
+          type: string
+        requested_at:
+          type: string
+          format: date-time
+        requested_by:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+      required:
+        - action_type_context
+        - gate_type
+        - requested_at
+        - requested_by
+        - payload
+
+    PlanState:
+      type: object
+      properties:
+        plan_id:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+        lane_type:
+          type: string
+        outcome_path:
+          type: string
+        diagnostic_version:
+          type: string
+        line_items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanLineItem"
+        available_actions:
+          type: array
+          items:
+            type: string
+      required:
+        - plan_id
+        - title
+        - status
+        - lane_type
+        - outcome_path
+        - diagnostic_version
+        - line_items
+        - available_actions
+
+    SubmitPlanActionBody:
+      type: object
+      properties:
+        action_type:
+          type: string
+        note:
+          type: string
+          nullable: true
+      required:
+        - action_type
+
     HealthStatus:
       type: object
       properties:
