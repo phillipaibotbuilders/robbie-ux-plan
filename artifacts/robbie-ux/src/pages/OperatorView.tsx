@@ -4,7 +4,8 @@ import { SystemOverviewPanel } from "@/features/operator/SystemOverviewPanel";
 import { ChainTracePanel } from "@/features/operator/ChainTracePanel";
 import { EventStreamPanel } from "@/features/operator/EventStreamPanel";
 import { EscalationsPanel } from "@/features/operator/EscalationsPanel";
-import { AlertTriangle, RefreshCw, ShieldAlert, ShieldCheck, ShieldOff } from "lucide-react";
+import { AlertTriangle, RefreshCw, ShieldAlert, ShieldCheck, ShieldOff, ExternalLink } from "lucide-react";
+import { Link } from "wouter";
 
 function IntegrityIcon({ status }: { status: string }) {
   if (status === "OK")       return <ShieldCheck className="w-7 h-7" style={{ color: "var(--status-ok)" }} />;
@@ -120,8 +121,15 @@ export default function OperatorView() {
             </div>
           </div>
 
-          {/* Right: meta + refresh */}
+          {/* Right: plan view link + meta + refresh */}
           <div className="flex items-center gap-3">
+            <Link
+              href={`/plans/${planId}`}
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded border border-border text-xs font-mono text-muted-foreground hover:text-foreground hover:border-primary transition-colors"
+            >
+              <ExternalLink className="w-3 h-3" />
+              Open Plan View
+            </Link>
             {data && openEscalations > 0 && (
               <div
                 className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs font-mono font-semibold"
