@@ -1,0 +1,182 @@
+Complete picture confirmed. Here's what I found before touching code:
+
+No plan endpoints exist — GET/POST /plans/:planId must be created in the backend (without them, the frontend has nothing to call)
+robbie_plans field mapping: organisation → title, system_state → status, gate_requests → line_items, available_actions computed by backend from system_state
+Auth: cookie-based web — browser attaches cookies automatically, no token getter needed in Phase 0
+Code path: OpenAPI spec → run codegen → types propagate to frontend
+Building now in dependency order: spec → backend routes → codegen → frontend.
+
+Step 1: Extend OpenAPI spec with plan schemas and paths
+
+
+2 actions
+Now add the plan paths and schemas to the OpenAPI spec:
+
+
+2 actions
+Now add the new schemas to the components section:
+
+
+2 actions
+Step 2: Run codegen to generate typed client from the extended spec
+
+
+2 actions
+Codegen succeeded. Now build the backend plan view model and routes simultaneously:
+
+Step 3: Backend plan view read model
+
+
+2 actions
+Step 4: Backend plans route
+
+
+2 actions
+Step 5: Register plans route in index, and build all frontend files in parallel
+
+
+2 actions
+Now create all frontend files in parallel:
+
+
+9 actions
+Now create the main PlanView page and update the router:
+
+
+2 actions
+Now register the route in App.tsx:
+
+
+3 actions
+Restart both servers now to pick up all changes:
+
+
+3 actions
+The api-server uses a different zod import path. Let me check the correct one:
+
+
+2 actions
+No direct zod in api-server deps. Let me check what the codegen produced in api-zod:
+
+
+2 actions
+The codegen generated GetPlanParams and SubmitPlanActionBody in @workspace/api-zod. Fix the route to use those instead of importing zod directly:
+
+
+4 actions
+All schemas are exported. Restart the API server:
+
+
+2 actions
+Server is up. Now validate both plans via the API and visually:
+
+
+3 actions
+All endpoints valid. Let me screenshot the action panel section too:
+
+
+2 actions
+Good — both plans render. Let me capture the action panel by scrolling down:
+
+
+2 actions
+Everything is working. Here is the required output.
+
+1. Files Created / Changed
+Backend (minimal — required because endpoints did not exist):
+
+lib/api-spec/openapi.yaml — added PlanState, PlanLineItem, SubmitPlanActionBody schemas; added GET /plans/{planId} and POST /plans/{planId}/actions paths
+artifacts/api-server/src/lib/robbie-plan-view.ts — plan view read model (buildPlanState)
+artifacts/api-server/src/routes/plans.ts — Express router for both plan endpoints
+artifacts/api-server/src/routes/index.ts — registered plansRouter at /plans
+Generated (from spec):
+
+lib/api-client-react/src/generated/ — regenerated with PlanState, PlanLineItem types and getPlan / submitPlanAction hooks
+lib/api-zod/src/generated/ — regenerated with GetPlanParams, SubmitPlanActionParams, SubmitPlanActionBody validators
+Frontend (artifacts/robbie-ux only):
+
+src/api/vortex-client.ts — base fetch wrapper; cookie-based auth (browser attaches automatically); no token attachment
+src/api/plans.ts — getPlan(planId), submitAction(planId, action_type, note?)
+src/features/plan/StatusBadge.tsx
+src/features/plan/LoadingState.tsx
+src/features/plan/ErrorMessage.tsx
+src/features/plan/PlanDetail.tsx
+src/features/plan/PlanLineItems.tsx
+src/features/plan/PlanActionPanel.tsx
+src/pages/PlanView.tsx
+src/App.tsx — added /plans/:planId route
+2. Confirmed Endpoint Paths
+GET  /api/plans/:planId
+POST /api/plans/:planId/actions
+
+Both are served by the Express plansRouter mounted at /plans under the /api prefix.
+
+3. PlanView.tsx Structure
+PlanView
+├── header (sticky)
+│   ├── "PLAN VIEW" label + planId
+│   └── title (from Vortex response) + Refresh button
+└── main
+    ├── LoadingState        (while isFetching and no planState)
+    ├── ErrorMessage        (on fetch or submit error; dismissible)
+    └── [when planState present]
+        ├── PlanDetail      (A — Plan Detail: plan_id, title, lane_type, outcome_path, diagnostic_version, status)
+        ├── PlanLineItems   (B — Line Items: all line_items from Vortex, expandable, read-only)
+        └── PlanActionPanel (C — Actions: buttons from available_actions, note input, submit)
+
+Local state: planState, isFetching, isSubmitting, errorMessage. No selectedAction lifted — owned inside PlanActionPanel. No optimistic updates, no persistence, no derived status.
+
+4. API Functions Created
+src/api/plans.ts:
+
+getPlan(planId: string): Promise<PlanState> — GET /api/plans/:planId
+submitAction(planId: string, action_type: string, note?: string): Promise<PlanState> — POST /api/plans/:planId/actions
+src/api/vortex-client.ts:
+
+vortexFetch<T>(path, init): Promise<T> — base wrapper; throws VortexApiError on non-2xx; cookie-based auth, no token getter
+5. No Hardcoded Actions Exist
+PlanActionPanel renders props.availableActions.map(action => <button>). The prop is planState.available_actions — the exact array returned by Vortex. There are no action type literals, no filter conditions, and no role checks anywhere in the frontend.
+
+6. POST Payload Confirmation
+submitAction sends exactly:
+
+{ "action_type": "<string>", "note": "<string, if non-empty>" }
+
+note is omitted if the input is empty. No actor_id, no plan_id in body, no enrichment of any kind.
+
+7. Validation Results
+Valid plan — GET /api/plans/plan-healthy:
+
+plan_id:          plan-healthy
+title:            Meridian Logistics Group
+status:           RUNNING
+lane_type:        FREIGHT_APPROVAL
+line_items count: 4
+  act-A001 | FREIGHT_GATE | system.scheduler
+  act-A002 | CUSTOMS_GATE | operator.chen@meridian.com
+  act-A003 | FREIGHT_GATE | system.auto-router
+  act-A004 | FREIGHT_GATE | system.scheduler
+available_actions: ["ACKNOWLEDGE", "FLAG_FOR_REVIEW", "REQUEST_HALT"]
+
+Valid plan — POST /api/plans/plan-healthy/actions with {"action_type":"ACKNOWLEDGE","note":"test note"}:
+
+HTTP 200 — returns updated PlanState with same structure
+Intent logged server-side; no state mutation in Phase 0
+
+Invalid body — POST /api/plans/plan-healthy/actions with {}:
+
+HTTP 400 — {"error":{"code":"INVALID_BODY","message":"action_type is required"}}
+
+Invalid planId — GET /api/plans/plan-unknown:
+
+HTTP 404 — {"error":{"code":"NOT_FOUND","message":"Plan 'plan-unknown' not found"}}
+
+UI renders the 404 error message in-page. No fake content, no fallback state.
+
+
+Checkpoint made
+just now
+
+Worked for 7 minutes
+
+Scroll to latest
