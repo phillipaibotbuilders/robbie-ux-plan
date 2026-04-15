@@ -1,17 +1,48 @@
 import { useState } from "react";
 import type { EventStreamEntry } from "@workspace/api-client-react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Zap, AlertTriangle, Siren, ArrowRightCircle, CheckCircle, Package } from "lucide-react";
 
 interface Props {
   events: EventStreamEntry[];
 }
 
+type EventCategory = "normal" | "anomaly" | "escalation";
+
+function categorise(eventType: string): EventCategory {
+  if (eventType === "ANOMALY_DETECTED")    return "anomaly";
+  if (eventType === "ESCALATION_TRIGGERED") return "escalation";
+  return "normal";
+}
+
+function EventIcon({ eventType }: { eventType: string }) {
+  switch (eventType) {
+    case "GATE_REQUEST_CREATED":  return <ArrowRightCircle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: "hsl(195 80% 42%)" }} />;
+    case "APPROVAL_GRANTED":      return <CheckCircle      className="w-3.5 h-3.5 flex-shrink-0" style={{ color: "var(--status-ok)"      }} />;
+    case "DISPATCH_ISSUED":       return <Package          className="w-3.5 h-3.5 flex-shrink-0" style={{ color: "hsl(270 60% 65%)"     }} />;
+    case "ANOMALY_DETECTED":      return <AlertTriangle    className="w-3.5 h-3.5 flex-shrink-0" style={{ color: "var(--status-broken)"  }} />;
+    case "ESCALATION_TRIGGERED":  return <Siren            className="w-3.5 h-3.5 flex-shrink-0" style={{ color: "var(--status-partial)" }} />;
+    default:                      return <Zap              className="w-3.5 h-3.5 flex-shrink-0 text-muted-foreground" />;
+  }
+}
+
 const EVENT_TYPE_COLORS: Record<string, string> = {
-  GATE_REQUEST_CREATED: "hsl(195 80% 42%)",
-  APPROVAL_GRANTED:     "var(--status-ok)",
-  DISPATCH_ISSUED:      "hsl(270 60% 65%)",
-  ANOMALY_DETECTED:     "var(--status-broken)",
-  ESCALATION_TRIGGERED: "var(--status-partial)",
+  GATE_REQUEST_CREATED:  "hsl(195 80% 42%)",
+  APPROVAL_GRANTED:      "var(--status-ok)",
+  DISPATCH_ISSUED:       "hsl(270 60% 65%)",
+  ANOMALY_DETECTED:      "var(--status-broken)",
+  ESCALATION_TRIGGERED:  "var(--status-partial)",
+};
+
+const CATEGORY_LEFT_BAR: Record<EventCategory, string> = {
+  normal:     "transparent",
+  anomaly:    "var(--status-broken)",
+  escalation: "var(--status-partial)",
+};
+
+const CATEGORY_BG: Record<EventCategory, string> = {
+  normal:     "transparent",
+  anomaly:    "rgba(239,68,68,0.04)",
+  escalation: "rgba(249,115,22,0.04)",
 };
 
 function formatTimestamp(ts: string): string {
@@ -25,43 +56,60 @@ function formatTimestamp(ts: string): string {
 
 function EventRow({ event }: { event: EventStreamEntry }) {
   const [expanded, setExpanded] = useState(false);
-  const color = EVENT_TYPE_COLORS[event.event_type] ?? "hsl(var(--muted-foreground))";
+  const category  = categorise(event.event_type);
+  const typeColor = EVENT_TYPE_COLORS[event.event_type] ?? "hsl(var(--muted-foreground))";
+  const leftBar   = CATEGORY_LEFT_BAR[category];
+  const rowBg     = CATEGORY_BG[category];
 
   return (
-    <div className="border border-border rounded-md overflow-hidden">
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-start gap-3 px-3 py-2.5 text-left hover:bg-muted/30 transition-colors"
-      >
-        <span className="flex-shrink-0 mt-0.5">
-          {expanded
-            ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
-            : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
-          }
-        </span>
+    <div
+      className="rounded-md border overflow-hidden"
+      style={{
+        borderColor: category === "normal" ? "var(--border)" :
+                     category === "anomaly" ? "var(--status-broken-border)" :
+                     "var(--status-partial-border)",
+        backgroundColor: rowBg,
+      }}
+    >
+      <div className="flex">
+        <div className="w-0.5 flex-shrink-0" style={{ backgroundColor: leftBar }} />
 
-        <div className="flex-1 min-w-0 space-y-0.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span
-              className="text-xs font-mono font-semibold"
-              style={{ color }}
-            >
-              {event.event_type}
-            </span>
-            <span className="text-[10px] font-mono text-muted-foreground px-1.5 py-0.5 rounded bg-muted">
-              {event.object_type}
-            </span>
+        <button
+          onClick={() => setExpanded(!expanded)}
+          className="flex-1 flex items-start gap-2.5 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
+        >
+          <span className="flex-shrink-0 mt-0.5">
+            {expanded
+              ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
+              : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
+            }
+          </span>
+
+          <EventIcon eventType={event.event_type} />
+
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap mb-0.5">
+              <span
+                className="text-xs font-mono font-semibold"
+                style={{ color: typeColor }}
+              >
+                {event.event_type}
+              </span>
+              <span className="text-[10px] font-mono text-muted-foreground px-1.5 py-0.5 rounded bg-muted">
+                {event.object_type}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {formatTimestamp(event.timestamp)}
+              </span>
+              <span className="text-[10px] font-mono text-muted-foreground truncate opacity-70">
+                {event.object_id}
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-[11px] font-mono text-muted-foreground">
-              {formatTimestamp(event.timestamp)}
-            </span>
-            <span className="text-[11px] font-mono text-muted-foreground truncate">
-              {event.object_id}
-            </span>
-          </div>
-        </div>
-      </button>
+        </button>
+      </div>
 
       {expanded && (
         <div className="border-t border-border bg-background/40 px-3 py-3">
@@ -75,20 +123,30 @@ function EventRow({ event }: { event: EventStreamEntry }) {
 }
 
 export function EventStreamPanel({ events }: Props) {
-  const anomalyCount = events.filter(e =>
-    e.event_type === "ANOMALY_DETECTED" || e.event_type === "ESCALATION_TRIGGERED"
-  ).length;
+  const anomalyCount    = events.filter(e => e.event_type === "ANOMALY_DETECTED").length;
+  const escalationCount = events.filter(e => e.event_type === "ESCALATION_TRIGGERED").length;
+  const signalCount     = anomalyCount + escalationCount;
 
   return (
     <section className="rounded-lg border border-border bg-card overflow-hidden">
       <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-        <h2 className="text-xs font-semibold tracking-widest uppercase text-muted-foreground">
-          C — Event Stream
+        <h2 className="text-[10px] font-semibold tracking-widest uppercase text-muted-foreground">
+          D — Event Stream
         </h2>
         <div className="flex items-center gap-3">
           {anomalyCount > 0 && (
             <span className="text-xs font-mono" style={{ color: "var(--status-broken)" }}>
-              {anomalyCount} anomaly events
+              {anomalyCount} anomaly
+            </span>
+          )}
+          {escalationCount > 0 && (
+            <span className="text-xs font-mono" style={{ color: "var(--status-partial)" }}>
+              {escalationCount} escalation
+            </span>
+          )}
+          {signalCount === 0 && (
+            <span className="text-xs font-mono" style={{ color: "var(--status-ok)" }}>
+              No signals
             </span>
           )}
           <span className="text-xs text-muted-foreground font-mono">
@@ -97,7 +155,7 @@ export function EventStreamPanel({ events }: Props) {
         </div>
       </div>
 
-      <div className="p-4 space-y-2 max-h-[520px] overflow-y-auto">
+      <div className="p-4 space-y-1.5 max-h-[520px] overflow-y-auto">
         {events.map((event, i) => (
           <EventRow key={`${event.object_id}-${i}`} event={event} />
         ))}

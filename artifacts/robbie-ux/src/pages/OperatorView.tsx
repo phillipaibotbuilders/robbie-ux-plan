@@ -4,8 +4,13 @@ import { SystemOverviewPanel } from "@/features/operator/SystemOverviewPanel";
 import { ChainTracePanel } from "@/features/operator/ChainTracePanel";
 import { EventStreamPanel } from "@/features/operator/EventStreamPanel";
 import { EscalationsPanel } from "@/features/operator/EscalationsPanel";
-import { IntegrityDot } from "@/features/operator/StatusPill";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw, ShieldAlert, ShieldCheck, ShieldOff } from "lucide-react";
+
+function IntegrityIcon({ status }: { status: string }) {
+  if (status === "OK")       return <ShieldCheck className="w-7 h-7" style={{ color: "var(--status-ok)" }} />;
+  if (status === "DEGRADED") return <ShieldAlert className="w-7 h-7" style={{ color: "var(--status-degraded)" }} />;
+  return <ShieldOff className="w-7 h-7" style={{ color: "var(--status-broken)" }} />;
+}
 
 export default function OperatorView() {
   const params = useParams<{ planId: string }>();
@@ -26,50 +31,114 @@ export default function OperatorView() {
     );
   }
 
+  const integrityColor =
+    data?.chain_integrity_status === "OK"       ? "var(--status-ok)"       :
+    data?.chain_integrity_status === "DEGRADED" ? "var(--status-degraded)" :
+    "var(--status-broken)";
+
+  const openEscalations = data?.escalations.filter(e => e.status === "OPEN").length ?? 0;
+  const brokenActions   = data?.chain_trace.filter(a => a.chain_status === "BROKEN").length ?? 0;
+
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="sticky top-0 z-10 border-b border-border bg-background/90 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="flex flex-col">
+
+      {/* ── CRITICAL INCIDENT STRIP ─────────────────────────────────────── */}
+      {data && data.chain_integrity_status === "BROKEN" && (
+        <div
+          className="w-full px-4 py-2.5 flex items-center gap-3"
+          style={{
+            backgroundColor: "rgba(239,68,68,0.15)",
+            borderBottom: "1px solid rgba(239,68,68,0.4)",
+          }}
+        >
+          <AlertTriangle className="w-4 h-4 flex-shrink-0 animate-pulse" style={{ color: "var(--status-broken)" }} />
+          <span className="text-xs font-mono font-bold uppercase tracking-widest" style={{ color: "var(--status-broken)" }}>
+            Active Incident
+          </span>
+          <span className="text-xs font-mono text-muted-foreground">
+            {brokenActions} broken action{brokenActions !== 1 ? "s" : ""} —&nbsp;
+            {openEscalations} open escalation{openEscalations !== 1 ? "s" : ""}
+          </span>
+          <span className="ml-auto text-[10px] font-mono text-muted-foreground uppercase tracking-widest">
+            Read Only
+          </span>
+        </div>
+      )}
+      {data && data.chain_integrity_status === "DEGRADED" && (
+        <div
+          className="w-full px-4 py-2 flex items-center gap-3"
+          style={{
+            backgroundColor: "rgba(245,158,11,0.10)",
+            borderBottom: "1px solid rgba(245,158,11,0.3)",
+          }}
+        >
+          <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: "var(--status-degraded)" }} />
+          <span className="text-xs font-mono font-semibold uppercase tracking-widest" style={{ color: "var(--status-degraded)" }}>
+            Degraded
+          </span>
+          <span className="text-xs font-mono text-muted-foreground">
+            {openEscalations} open escalation{openEscalations !== 1 ? "s" : ""}
+          </span>
+          <span className="ml-auto text-[10px] font-mono text-muted-foreground uppercase tracking-widest">
+            Read Only
+          </span>
+        </div>
+      )}
+
+      {/* ── HEADER ───────────────────────────────────────────────────────── */}
+      <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-sm">
+        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
+
+          {/* Left: dominant status display */}
+          <div className="flex items-center gap-4">
+            {data && <IntegrityIcon status={data.chain_integrity_status} />}
+
+            <div className="flex flex-col gap-0.5">
               <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest">
                 Operator View
               </span>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-mono font-semibold text-foreground">
-                  {planId}
-                </span>
-                {data && (
-                  <div className="flex items-center gap-1.5">
-                    <IntegrityDot status={data.chain_integrity_status} />
+              {data ? (
+                <>
+                  <div className="flex items-center gap-2">
                     <span
-                      className="text-xs font-mono font-semibold"
-                      style={{
-                        color:
-                          data.chain_integrity_status === "OK"       ? "var(--status-ok)"       :
-                          data.chain_integrity_status === "DEGRADED" ? "var(--status-degraded)" :
-                          "var(--status-broken)"
-                      }}
+                      className="text-xl font-mono font-bold leading-none"
+                      style={{ color: integrityColor }}
                     >
                       {data.chain_integrity_status}
                     </span>
+                    <span className="text-sm font-mono text-muted-foreground">
+                      — {planId}
+                    </span>
                   </div>
-                )}
-              </div>
+                  <span className="text-[11px] font-mono text-muted-foreground">
+                    {data.organisation} · {data.lane_type}
+                  </span>
+                </>
+              ) : (
+                <span className="text-sm font-mono font-semibold text-foreground">{planId}</span>
+              )}
             </div>
           </div>
 
+          {/* Right: meta + refresh */}
           <div className="flex items-center gap-3">
+            {data && openEscalations > 0 && (
+              <div
+                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs font-mono font-semibold"
+                style={{
+                  color: "var(--status-broken)",
+                  borderColor: "var(--status-broken-border)",
+                  backgroundColor: "var(--status-broken-dim)",
+                }}
+              >
+                <AlertTriangle className="w-3 h-3" />
+                {openEscalations} open
+              </div>
+            )}
             {data && (
-              <>
-                <span className="text-xs font-mono text-muted-foreground hidden sm:block">
-                  {data.organisation}
-                </span>
-                <span className="text-[10px] font-mono text-muted-foreground px-2 py-1 rounded bg-muted hidden sm:block">
-                  {data.diagnostic_version}
-                </span>
-              </>
+              <span className="text-[10px] font-mono text-muted-foreground px-2 py-1 rounded bg-muted hidden sm:block">
+                {data.diagnostic_version}
+              </span>
             )}
             <button
               onClick={() => refetch()}
@@ -83,7 +152,7 @@ export default function OperatorView() {
         </div>
       </header>
 
-      {/* Content */}
+      {/* ── CONTENT ──────────────────────────────────────────────────────── */}
       <main className="max-w-7xl mx-auto px-4 py-6">
         {isLoading && (
           <div className="flex flex-col items-center justify-center py-24 gap-3">
@@ -120,60 +189,12 @@ export default function OperatorView() {
         )}
 
         {data && !isLoading && (
-          <div className="space-y-6">
-            {/* Anomaly summary banner if degraded/broken */}
-            {data.chain_integrity_status !== "OK" && (
-              <div
-                className="rounded-lg border px-4 py-3 flex items-center gap-3"
-                style={{
-                  borderColor: data.chain_integrity_status === "BROKEN"
-                    ? "var(--status-broken-border)"
-                    : "var(--status-degraded-border)",
-                  backgroundColor: data.chain_integrity_status === "BROKEN"
-                    ? "var(--status-broken-dim)"
-                    : "var(--status-degraded-dim)",
-                }}
-              >
-                <AlertTriangle
-                  className="w-4 h-4 flex-shrink-0"
-                  style={{
-                    color: data.chain_integrity_status === "BROKEN"
-                      ? "var(--status-broken)"
-                      : "var(--status-degraded)",
-                  }}
-                />
-                <div className="flex-1">
-                  <span
-                    className="text-xs font-mono font-semibold"
-                    style={{
-                      color: data.chain_integrity_status === "BROKEN"
-                        ? "var(--status-broken)"
-                        : "var(--status-degraded)",
-                    }}
-                  >
-                    Chain integrity is {data.chain_integrity_status}.
-                  </span>
-                  <span className="text-xs font-mono text-muted-foreground ml-2">
-                    {data.escalations.filter(e => e.status === "OPEN").length} open escalation
-                    {data.escalations.filter(e => e.status === "OPEN").length !== 1 ? "s" : ""} —&nbsp;
-                    {data.chain_trace.filter(a => a.anomalies.length > 0).length} action
-                    {data.chain_trace.filter(a => a.anomalies.length > 0).length !== 1 ? "s" : ""} with anomalies.
-                  </span>
-                </div>
-                <span
-                  className="text-[10px] font-mono font-semibold uppercase tracking-widest"
-                  style={{ color: "var(--status-broken)" }}
-                >
-                  Read only
-                </span>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-6">
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 gap-5">
               <SystemOverviewPanel state={data} />
               <ChainTracePanel actions={data.chain_trace} />
-              <EventStreamPanel events={data.event_stream} />
               <EscalationsPanel escalations={data.escalations} />
+              <EventStreamPanel events={data.event_stream} />
             </div>
           </div>
         )}

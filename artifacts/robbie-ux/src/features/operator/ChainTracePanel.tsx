@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ChainAction } from "@workspace/api-client-react";
 import { StatusPill } from "./StatusPill";
-import { ChevronDown, ChevronRight, AlertTriangle } from "lucide-react";
+import { ChevronDown, ChevronRight, AlertTriangle, AlertCircle } from "lucide-react";
 
 interface Props {
   actions: ChainAction[];
@@ -56,91 +56,130 @@ function ActionRow({ action }: { action: ChainAction }) {
   const [expanded, setExpanded] = useState(false);
   const hasAnomalies = action.anomalies.length > 0;
 
-  const rowBorderColor =
-    action.chain_status === "VALID"   ? "var(--status-ok-border)" :
-    action.chain_status === "BROKEN"  ? "var(--status-broken-border)" :
-    action.chain_status === "PARTIAL" ? "var(--status-partial-border)" :
+  const isBroken  = action.chain_status === "BROKEN";
+  const isPartial = action.chain_status === "PARTIAL";
+  const isValid   = action.chain_status === "VALID";
+
+  const leftBarColor =
+    isBroken  ? "var(--status-broken)"   :
+    isPartial ? "var(--status-partial)"  :
+    "var(--status-ok-border)";
+
+  const rowBg = isBroken
+    ? "rgba(239,68,68,0.04)"
+    : isPartial
+      ? "rgba(249,115,22,0.03)"
+      : "transparent";
+
+  const borderColor =
+    isBroken  ? "var(--status-broken-border)"  :
+    isPartial ? "var(--status-partial-border)" :
     "var(--border)";
 
   return (
     <div
       className="rounded-lg border overflow-hidden"
-      style={{ borderColor: rowBorderColor }}
+      style={{ borderColor, backgroundColor: rowBg }}
     >
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/40 transition-colors"
-      >
-        <span className="flex-shrink-0">
-          {expanded
-            ? <ChevronDown className="w-4 h-4 text-muted-foreground" />
-            : <ChevronRight className="w-4 h-4 text-muted-foreground" />
-          }
-        </span>
+      {/* Coloured left-bar for non-valid rows */}
+      <div className="flex">
+        <div
+          className="w-1 flex-shrink-0"
+          style={{ backgroundColor: isValid ? "transparent" : leftBarColor }}
+        />
+        <div className="flex-1">
+          <button
+            onClick={() => setExpanded(!expanded)}
+            className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-white/[0.02] transition-colors"
+          >
+            <span className="flex-shrink-0">
+              {expanded
+                ? <ChevronDown className="w-4 h-4 text-muted-foreground" />
+                : <ChevronRight className="w-4 h-4 text-muted-foreground" />
+              }
+            </span>
 
-        <span className="font-mono text-sm text-foreground font-medium flex-1">
-          {action.action_id}
-        </span>
+            {isBroken && (
+              <AlertCircle className="w-4 h-4 flex-shrink-0" style={{ color: "var(--status-broken)" }} />
+            )}
 
-        <div className="flex items-center gap-2 flex-wrap justify-end">
-          {hasAnomalies && (
-            <div className="flex items-center gap-1">
-              <AlertTriangle className="w-3.5 h-3.5" style={{ color: "var(--status-broken)" }} />
-              <span className="text-xs font-mono" style={{ color: "var(--status-broken)" }}>
-                {action.anomalies.length} anomal{action.anomalies.length === 1 ? "y" : "ies"}
-              </span>
-            </div>
-          )}
-          <StatusPill status={action.chain_status} />
-        </div>
-      </button>
-
-      {expanded && (
-        <div className="border-t border-border px-4 py-4 space-y-5 bg-background/40">
-          {hasAnomalies && (
-            <div className="rounded-md border p-3 space-y-1.5"
-              style={{
-                borderColor: "var(--status-broken-border)",
-                backgroundColor: "var(--status-broken-dim)",
-              }}
+            <span
+              className="font-mono text-sm font-medium flex-1"
+              style={{ color: isBroken ? "var(--status-broken)" : isPartial ? "var(--status-partial)" : "hsl(var(--foreground))" }}
             >
-              <div className="flex items-center gap-1.5 mb-2">
-                <AlertTriangle className="w-3.5 h-3.5" style={{ color: "var(--status-broken)" }} />
-                <span className="text-xs font-semibold font-mono uppercase tracking-wider"
-                  style={{ color: "var(--status-broken)" }}>
-                  Anomalies Detected
-                </span>
-              </div>
-              {action.anomalies.map((anomaly) => (
-                <div key={anomaly} className="flex items-center gap-2">
-                  <span
-                    className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border"
-                    style={{
-                      color: ANOMALY_COLORS[anomaly] ?? "var(--status-partial)",
-                      borderColor: ANOMALY_COLORS[anomaly] ?? "var(--status-partial)",
-                      backgroundColor: "transparent",
-                    }}
-                  >
-                    {ANOMALY_LABELS[anomaly] ?? anomaly}
+              {action.action_id}
+            </span>
+
+            <div className="flex items-center gap-2 flex-wrap justify-end">
+              {hasAnomalies && (
+                <div className="flex items-center gap-1">
+                  <AlertTriangle className="w-3.5 h-3.5" style={{ color: isBroken ? "var(--status-broken)" : "var(--status-partial)" }} />
+                  <span className="text-xs font-mono" style={{ color: isBroken ? "var(--status-broken)" : "var(--status-partial)" }}>
+                    {action.anomalies.length} anomal{action.anomalies.length === 1 ? "y" : "ies"}
                   </span>
                 </div>
-              ))}
+              )}
+              <StatusPill status={action.chain_status} />
+            </div>
+          </button>
+
+          {expanded && (
+            <div className="border-t border-border px-4 py-4 space-y-5 bg-background/40">
+              {hasAnomalies && (
+                <div className="rounded-md border p-3 space-y-1.5"
+                  style={{
+                    borderColor: isBroken ? "var(--status-broken-border)" : "var(--status-partial-border)",
+                    backgroundColor: isBroken ? "var(--status-broken-dim)" : "var(--status-partial-dim)",
+                  }}
+                >
+                  <div className="flex items-center gap-1.5 mb-2">
+                    <AlertTriangle className="w-3.5 h-3.5" style={{ color: isBroken ? "var(--status-broken)" : "var(--status-partial)" }} />
+                    <span
+                      className="text-xs font-semibold font-mono uppercase tracking-wider"
+                      style={{ color: isBroken ? "var(--status-broken)" : "var(--status-partial)" }}
+                    >
+                      Anomalies Detected
+                    </span>
+                  </div>
+                  {action.anomalies.map((anomaly) => (
+                    <div key={anomaly} className="flex items-center gap-2">
+                      <span
+                        className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border"
+                        style={{
+                          color: ANOMALY_COLORS[anomaly] ?? "var(--status-partial)",
+                          borderColor: ANOMALY_COLORS[anomaly] ?? "var(--status-partial)",
+                          backgroundColor: "transparent",
+                        }}
+                      >
+                        {ANOMALY_LABELS[anomaly] ?? anomaly}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3">
+                <JsonBlock data={action.gate_request as Record<string, unknown>} label="gate_request" />
+                <JsonBlock data={action.approval as Record<string, unknown> | null} label="approval" />
+                <JsonBlock data={action.dispatch as Record<string, unknown> | null} label="dispatch" />
+                <JsonBlock data={action.escalation as Record<string, unknown> | null} label="escalation" />
+              </div>
             </div>
           )}
-
-          <div className="grid grid-cols-1 gap-3">
-            <JsonBlock data={action.gate_request as Record<string, unknown>} label="gate_request" />
-            <JsonBlock data={action.approval as Record<string, unknown> | null} label="approval" />
-            <JsonBlock data={action.dispatch as Record<string, unknown> | null} label="dispatch" />
-            <JsonBlock data={action.escalation as Record<string, unknown> | null} label="escalation" />
-          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
 
 export function ChainTracePanel({ actions }: Props) {
+  // Sort for display: BROKEN first, PARTIAL second, VALID last — no logic change to detection
+  const sorted = [
+    ...actions.filter(a => a.chain_status === "BROKEN"),
+    ...actions.filter(a => a.chain_status === "PARTIAL"),
+    ...actions.filter(a => a.chain_status === "VALID"),
+  ];
+
   const counts = {
     valid:   actions.filter(a => a.chain_status === "VALID").length,
     partial: actions.filter(a => a.chain_status === "PARTIAL").length,
@@ -150,13 +189,13 @@ export function ChainTracePanel({ actions }: Props) {
   return (
     <section className="rounded-lg border border-border bg-card overflow-hidden">
       <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-        <h2 className="text-xs font-semibold tracking-widest uppercase text-muted-foreground">
+        <h2 className="text-[10px] font-semibold tracking-widest uppercase text-muted-foreground">
           B — Chain Trace
         </h2>
         <div className="flex items-center gap-3">
-          {counts.valid > 0 && (
-            <span className="text-xs font-mono" style={{ color: "var(--status-ok)" }}>
-              {counts.valid} VALID
+          {counts.broken > 0 && (
+            <span className="text-xs font-mono font-semibold" style={{ color: "var(--status-broken)" }}>
+              {counts.broken} BROKEN
             </span>
           )}
           {counts.partial > 0 && (
@@ -164,9 +203,9 @@ export function ChainTracePanel({ actions }: Props) {
               {counts.partial} PARTIAL
             </span>
           )}
-          {counts.broken > 0 && (
-            <span className="text-xs font-mono" style={{ color: "var(--status-broken)" }}>
-              {counts.broken} BROKEN
+          {counts.valid > 0 && (
+            <span className="text-xs font-mono" style={{ color: "var(--status-ok)" }}>
+              {counts.valid} VALID
             </span>
           )}
           <span className="text-xs text-muted-foreground font-mono">
@@ -175,8 +214,8 @@ export function ChainTracePanel({ actions }: Props) {
         </div>
       </div>
 
-      <div className="p-4 space-y-3">
-        {actions.map((action) => (
+      <div className="p-4 space-y-2">
+        {sorted.map((action) => (
           <ActionRow key={action.action_id} action={action} />
         ))}
         {actions.length === 0 && (
