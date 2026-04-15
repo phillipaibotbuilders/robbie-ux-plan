@@ -16,6 +16,32 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
 
+## Artifacts
+
+### Robbie UX (`artifacts/robbie-ux`) — preview path: `/`
+- React + Vite frontend
+- Role: presentation-only. Renders state from Vortex. No orchestration logic.
+- Route: `/operator/:planId` — Operator View (read-only diagnostic interface)
+- Dark operator theme (navy/cyan/status semantic colors)
+
+### API Server (`artifacts/api-server`) — preview path: `/api`
+- Express 5 backend
+- `GET /api/robbie/operator-state/:planId` — returns OperatorState (currently fixture data)
+- `GET /api/healthz` — health check
+
+## Architecture
+
+Two-repo intent (currently single repo):
+1. **Vortex Runtime** = orchestration authority (to be extracted)
+2. **Robbie UX** = presentation layer — may render state, capture input, submit intent
+
+Robbie UX invariants:
+- No approval logic
+- No chain sequencing
+- No local plan state persistence
+- No actor identity assertion
+- `available_actions` must come from Vortex, never hardcoded
+
 ## Key Commands
 
 - `pnpm run typecheck` — full typecheck across all packages

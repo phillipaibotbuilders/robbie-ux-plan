@@ -8,3 +8,107 @@
 export interface HealthStatus {
   status: string;
 }
+
+export type ApiErrorError = {
+  code: string;
+  message: string;
+};
+
+export interface ApiError {
+  error: ApiErrorError;
+}
+
+export type ChainIntegrityStatus =
+  (typeof ChainIntegrityStatus)[keyof typeof ChainIntegrityStatus];
+
+export const ChainIntegrityStatus = {
+  OK: "OK",
+  DEGRADED: "DEGRADED",
+  BROKEN: "BROKEN",
+} as const;
+
+export type ChainStatus = (typeof ChainStatus)[keyof typeof ChainStatus];
+
+export const ChainStatus = {
+  VALID: "VALID",
+  BROKEN: "BROKEN",
+  PARTIAL: "PARTIAL",
+} as const;
+
+export type AnomalyType = (typeof AnomalyType)[keyof typeof AnomalyType];
+
+export const AnomalyType = {
+  orphaned_dispatch: "orphaned_dispatch",
+  missing_approval: "missing_approval",
+  duplicate_dispatch: "duplicate_dispatch",
+} as const;
+
+export type ChainActionGateRequest = { [key: string]: unknown };
+
+export type ChainActionApproval = { [key: string]: unknown } | null;
+
+export type ChainActionDispatch = { [key: string]: unknown } | null;
+
+export type ChainActionEscalation = { [key: string]: unknown } | null;
+
+export interface ChainAction {
+  action_id: string;
+  gate_request: ChainActionGateRequest;
+  approval: ChainActionApproval;
+  dispatch: ChainActionDispatch;
+  escalation: ChainActionEscalation;
+  chain_status: ChainStatus;
+  anomalies: AnomalyType[];
+}
+
+export type EventStreamEntryPayload = { [key: string]: unknown };
+
+export interface EventStreamEntry {
+  timestamp: string;
+  event_type: string;
+  object_type: string;
+  object_id: string;
+  payload: EventStreamEntryPayload;
+}
+
+export type EscalationSeverity =
+  (typeof EscalationSeverity)[keyof typeof EscalationSeverity];
+
+export const EscalationSeverity = {
+  LOW: "LOW",
+  MEDIUM: "MEDIUM",
+  HIGH: "HIGH",
+  CRITICAL: "CRITICAL",
+} as const;
+
+export type EscalationPayload = { [key: string]: unknown };
+
+export type EscalationStatus =
+  (typeof EscalationStatus)[keyof typeof EscalationStatus];
+
+export const EscalationStatus = {
+  OPEN: "OPEN",
+  ACKNOWLEDGED: "ACKNOWLEDGED",
+  RESOLVED: "RESOLVED",
+} as const;
+
+export interface Escalation {
+  escalation_id: string;
+  severity: EscalationSeverity;
+  trigger_type: string;
+  payload: EscalationPayload;
+  status: EscalationStatus;
+}
+
+export interface OperatorState {
+  plan_id: string;
+  organisation: string;
+  lane_type: string;
+  outcome_path: string;
+  diagnostic_version: string;
+  system_state: string;
+  chain_integrity_status: ChainIntegrityStatus;
+  chain_trace: ChainAction[];
+  event_stream: EventStreamEntry[];
+  escalations: Escalation[];
+}

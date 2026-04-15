@@ -13,7 +13,7 @@ import type {
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type { ApiError, HealthStatus, OperatorState } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
 import type { ErrorType } from "../custom-fetch";
@@ -92,6 +92,95 @@ export function useHealthCheck<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getHealthCheckQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Returns full diagnostic operator state for a given plan including chain trace, event stream, and escalations.
+ * @summary Get operator state for a Robbie plan
+ */
+export const getGetOperatorStateUrl = (planId: string) => {
+  return `/api/robbie/operator-state/${planId}`;
+};
+
+export const getOperatorState = async (
+  planId: string,
+  options?: RequestInit,
+): Promise<OperatorState> => {
+  return customFetch<OperatorState>(getGetOperatorStateUrl(planId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOperatorStateQueryKey = (planId: string) => {
+  return [`/api/robbie/operator-state/${planId}`] as const;
+};
+
+export const getGetOperatorStateQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOperatorState>>,
+  TError = ErrorType<ApiError>,
+>(
+  planId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOperatorState>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetOperatorStateQueryKey(planId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getOperatorState>>
+  > = ({ signal }) => getOperatorState(planId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!planId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOperatorState>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOperatorStateQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOperatorState>>
+>;
+export type GetOperatorStateQueryError = ErrorType<ApiError>;
+
+/**
+ * @summary Get operator state for a Robbie plan
+ */
+
+export function useGetOperatorState<
+  TData = Awaited<ReturnType<typeof getOperatorState>>,
+  TError = ErrorType<ApiError>,
+>(
+  planId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOperatorState>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOperatorStateQueryOptions(planId, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

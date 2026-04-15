@@ -14,3 +14,56 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Returns full diagnostic operator state for a given plan including chain trace, event stream, and escalations.
+ * @summary Get operator state for a Robbie plan
+ */
+export const GetOperatorStateParams = zod.object({
+  planId: zod.coerce.string(),
+});
+
+export const GetOperatorStateResponse = zod.object({
+  plan_id: zod.string(),
+  organisation: zod.string(),
+  lane_type: zod.string(),
+  outcome_path: zod.string(),
+  diagnostic_version: zod.string(),
+  system_state: zod.string(),
+  chain_integrity_status: zod.enum(["OK", "DEGRADED", "BROKEN"]),
+  chain_trace: zod.array(
+    zod.object({
+      action_id: zod.string(),
+      gate_request: zod.record(zod.string(), zod.unknown()),
+      approval: zod.record(zod.string(), zod.unknown()).nullable(),
+      dispatch: zod.record(zod.string(), zod.unknown()).nullable(),
+      escalation: zod.record(zod.string(), zod.unknown()).nullable(),
+      chain_status: zod.enum(["VALID", "BROKEN", "PARTIAL"]),
+      anomalies: zod.array(
+        zod.enum([
+          "orphaned_dispatch",
+          "missing_approval",
+          "duplicate_dispatch",
+        ]),
+      ),
+    }),
+  ),
+  event_stream: zod.array(
+    zod.object({
+      timestamp: zod.coerce.date(),
+      event_type: zod.string(),
+      object_type: zod.string(),
+      object_id: zod.string(),
+      payload: zod.record(zod.string(), zod.unknown()),
+    }),
+  ),
+  escalations: zod.array(
+    zod.object({
+      escalation_id: zod.string(),
+      severity: zod.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]),
+      trigger_type: zod.string(),
+      payload: zod.record(zod.string(), zod.unknown()),
+      status: zod.enum(["OPEN", "ACKNOWLEDGED", "RESOLVED"]),
+    }),
+  ),
+});
